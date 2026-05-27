@@ -1,15 +1,16 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFrameworks Condition=" '$(OS)' == 'Windows_NT' ">net9.0-windows</TargetFrameworks>
+    <TargetFrameworks Condition=" '$(OS)' != 'Windows_NT' ">net9.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>disable</Nullable>
-    <OutputType>WinExe</OutputType>
+    <OutputType>Exe</OutputType>
     <RootNamespace>Simitone.Windows</RootNamespace>
     <AssemblyName>Simitone</AssemblyName>
     <FileAlignment>512</FileAlignment>
-    <ApplicationIcon>Icon.ico</ApplicationIcon>
-    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon Condition=" '$(OS)' == 'Windows_NT' ">Icon.ico</ApplicationIcon>
+    <UseWindowsForms Condition=" '$(OS)' == 'Windows_NT' ">true</UseWindowsForms>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,12 +22,13 @@
 
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.4" />
-    <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.4" />
+    <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.4" Condition=" '$(OS)' == 'Windows_NT' " />
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.11" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\FreeSO\Other\libs\MSDFData\MSDFData.csproj" />
-    <ProjectReference Include="..\..\..\FreeSO\TSOClient\FSO.IDE\FSO.IDE.csproj" />
+    <ProjectReference Include="..\..\..\FreeSO\TSOClient\FSO.IDE\FSO.IDE.csproj" Condition=" '$(OS)' == 'Windows_NT' " />
     <ProjectReference Include="..\..\..\FreeSO\TSOClient\FSO.SimAntics.JIT\FSO.SimAntics.JIT.csproj" />
     <ProjectReference Include="..\..\..\FreeSO\TSOClient\FSO.UI\FSO.UI.csproj" />
     <ProjectReference Include="..\..\..\FreeSO\TSOClient\tso.client\FSO.Client.csproj" />
@@ -42,7 +44,7 @@
     <NuGetGlobalPackages Condition=" '$(OS)' != 'Windows_NT' ">$(HOME)/.nuget/packages</NuGetGlobalPackages>
   </PropertyGroup>
 
-  <Target Name="CopyMonoGameDLLs" AfterTargets="Build">
+  <Target Name="CopyMonoGameDLLs" AfterTargets="Build" Condition=" '$(OS)' == 'Windows_NT' ">
     <!-- Remove root MonoGame.Framework.dll if it exists -->
     <Delete Files="$(OutputPath)MonoGame.Framework.dll" ContinueOnError="true" />
 

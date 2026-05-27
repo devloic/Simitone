@@ -1,22 +1,19 @@
-﻿using FSO.Client;
+using FSO.Client;
 using FSO.Common;
 using FSO.LotView;
 using Simitone.Client;
 using Simitone.Windows.GameLocator;
 using Simitone.Windows.Utils;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using System;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Threading;
-using System.Windows.Forms;
 
 namespace Simitone.Windows
 {
-#if WINDOWS || LINUX
     /// <summary>
     /// The main class.
     /// </summary>
@@ -119,7 +116,7 @@ namespace Simitone.Windows
                 FSOEnvironment.GFXContentDir = "Content/" + (useDX ? "DX/" : "OGL/");
                 FSOEnvironment.UserDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Simitone/").Replace('\\', '/');
                 Directory.CreateDirectory(FSOEnvironment.UserDir);
-                FSOEnvironment.Linux = false;
+                FSOEnvironment.Linux = linux;
                 FSOEnvironment.DirectX = useDX;
                 FSOEnvironment.GameThread = Thread.CurrentThread;
                 if (GlobalSettings.Default.LanguageCode == 0) GlobalSettings.Default.LanguageCode = 1;
@@ -134,7 +131,11 @@ namespace Simitone.Windows
                 GlobalSettings.Default.ComplexShaders = true;
                 GlobalSettings.Default.EnableTransitions = true;
 
+#if WINDOWS
                 if (ide) new FSO.IDE.VolcanicStartProxy().InitVolcanic(args);
+#else
+                if (ide) Console.Error.WriteLine("[-ide] is only available on Windows builds.");
+#endif
 
                 var assemblies = new FSO.SimAntics.JIT.Runtime.AssemblyStore();
                 //var globals = new TS1.Scripts.Dummy(); //make sure scripts assembly is loaded
@@ -143,6 +144,10 @@ namespace Simitone.Windows
 
                 var start = new GameStartProxy();
                 start.Start(useDX);
+            }
+            else
+            {
+                Console.Error.WriteLine("Could not locate a The Sims 1 installation. Pass -path<dir> to specify it.");
             }
         }
 
@@ -162,7 +167,7 @@ namespace Simitone.Windows
                     return assembly;
                 }
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 return null;
             }
@@ -171,87 +176,35 @@ namespace Simitone.Windows
         private static void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)
         {
             var exception = e.ExceptionObject;
-            if (exception is OutOfMemoryException)
-            {
-                MessageBox.Show(e.ExceptionObject.ToString(), "Out of Memory! FreeSO needs to close.");
-            }
-            else
-            {
-                MessageBox.Show(e.ExceptionObject.ToString(), "A fatal error occured! Screenshot this dialog and post it on Discord.");
-            }
+            var title = (exception is OutOfMemoryException)
+                ? "Out of Memory! Simitone needs to close."
+                : "A fatal error occured! Screenshot this dialog and post it on Discord.";
+            Console.Error.WriteLine("===== " + title + " =====");
+            Console.Error.WriteLine(exception?.ToString());
         }
 
         public static Tuple<byte[], int, int> BitmapReader(Stream str)
         {
-            Bitmap image = (Bitmap)Bitmap.FromStream(str);
-            try
+            using var image = Image.Load<Rgba32>(str);
+            var data = new byte[image.Width * image.Height * 4];
+            // FSO expects BGRA order in the returned byte array.
+            image.ProcessPixelRows(accessor =>
             {
-                // Fix up the Image to match the expected format
-                image = (Bitmap)image.RGBToBGR();
-
-                var data = new byte[image.Width * image.Height * 4];
-
-                BitmapData bitmapData = image.LockBits(new System.Drawing.Rectangle(0, 0, image.Width, image.Height),
-                    ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-                if (bitmapData.Stride != image.Width * 4)
-                    throw new NotImplementedException();
-                Marshal.Copy(bitmapData.Scan0, data, 0, data.Length);
-                image.UnlockBits(bitmapData);
-
-                return new Tuple<byte[], int, int>(data, image.Width, image.Height);
-            }
-            finally
-            {
-                image.Dispose();
-            }
-        }
-
-        // RGB to BGR convert Matrix
-        private static float[][] rgbtobgr = new float[][]
-          {
-             new float[] {0, 0, 1, 0, 0},
-             new float[] {0, 1, 0, 0, 0},
-             new float[] {1, 0, 0, 0, 0},
-             new float[] {0, 0, 0, 1, 0},
-             new float[] {0, 0, 0, 0, 1}
-          };
-
-
-        internal static Image RGBToBGR(this Image bmp)
-        {
-            Image newBmp;
-            if ((bmp.PixelFormat & System.Drawing.Imaging.PixelFormat.Indexed) != 0)
-            {
-                newBmp = new Bitmap(bmp.Width, bmp.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-            }
-            else
-            {
-                // Need to clone so the call to Clear() below doesn't clear the source before trying to draw it to the target.
-                newBmp = (Image)bmp.Clone();
-            }
-
-            try
-            {
-                System.Drawing.Imaging.ImageAttributes ia = new System.Drawing.Imaging.ImageAttributes();
-                System.Drawing.Imaging.ColorMatrix cm = new System.Drawing.Imaging.ColorMatrix(rgbtobgr);
-
-                ia.SetColorMatrix(cm);
-                using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(newBmp))
+                int i = 0;
+                for (int y = 0; y < accessor.Height; y++)
                 {
-                    g.Clear(Color.Transparent);
-                    g.DrawImage(bmp, new System.Drawing.Rectangle(0, 0, bmp.Width, bmp.Height), 0, 0, bmp.Width, bmp.Height, System.Drawing.GraphicsUnit.Pixel, ia);
+                    var row = accessor.GetRowSpan(y);
+                    for (int x = 0; x < row.Length; x++)
+                    {
+                        var p = row[x];
+                        data[i++] = p.B;
+                        data[i++] = p.G;
+                        data[i++] = p.R;
+                        data[i++] = p.A;
+                    }
                 }
-            }
-            finally
-            {
-                if (newBmp != bmp)
-                {
-                    bmp.Dispose();
-                }
-            }
-
-            return newBmp;
+            });
+            return new Tuple<byte[], int, int>(data, image.Width, image.Height);
         }
     }
-#endif
 }
