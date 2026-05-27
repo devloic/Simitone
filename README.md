@@ -73,8 +73,13 @@ dotnet Client/Simitone/Simitone.Windows/bin/Release/net9.0/Simitone.dll \
 
 **c) Use the helper script**
 ```bash
-TS1_PATH="/path/to/The Sims" ./run-linux.sh
+./run.sh                                   # auto-detects common locations
+TS1_PATH="/path/to/The Sims" ./run.sh      # explicit
+./run.sh -3d -aa -hz144                    # extra flags forwarded to Simitone
 ```
+`run.sh` builds the project if needed, finds your TS1 install (including
+inside a Wine prefix), symlinks it as `game1/` next to the binary, and
+launches with the OpenGL backend.
 
 ### Useful flags
 | Flag | Meaning |
