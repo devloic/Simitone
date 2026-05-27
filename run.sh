@@ -48,7 +48,8 @@ find_ts1() {
     for c in "${candidates[@]}"; do
         [[ -z "$c" ]] && continue
         if [[ -f "$c/GameData/Behavior.iff" ]]; then
-            printf '%s\n' "$c"
+            # Resolve to a real path so we never symlink game1 -> game1.
+            readlink -f "$c"
             return 0
         fi
     done
@@ -57,8 +58,9 @@ find_ts1() {
 
 if ts1="$(find_ts1)"; then
     echo ">> Using The Sims 1 at: $ts1"
-    # Symlink as game1/ so the LinuxLocator finds it without -path.
-    if [[ ! -e "$BIN_DIR/game1" || -L "$BIN_DIR/game1" ]]; then
+    # Symlink as game1/ so the LinuxLocator finds it without -path,
+    # but only if the existing entry doesn't already point there.
+    if [[ ! -e "$BIN_DIR/game1" ]] || ! [[ "$BIN_DIR/game1" -ef "$ts1" ]]; then
         ln -sfn "$ts1" "$BIN_DIR/game1"
     fi
 else
