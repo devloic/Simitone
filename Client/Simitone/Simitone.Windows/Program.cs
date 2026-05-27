@@ -187,23 +187,10 @@ namespace Simitone.Windows
         {
             using var image = Image.Load<Rgba32>(str);
             var data = new byte[image.Width * image.Height * 4];
-            // FSO expects BGRA order in the returned byte array.
-            image.ProcessPixelRows(accessor =>
-            {
-                int i = 0;
-                for (int y = 0; y < accessor.Height; y++)
-                {
-                    var row = accessor.GetRowSpan(y);
-                    for (int x = 0; x < row.Length; x++)
-                    {
-                        var p = row[x];
-                        data[i++] = p.B;
-                        data[i++] = p.G;
-                        data[i++] = p.R;
-                        data[i++] = p.A;
-                    }
-                }
-            });
+            // FSO expects RGBA byte order. The original Windows path used
+            // System.Drawing's Format32bppArgb (BGRA bytes) combined with an
+            // R<->B color-matrix swap, which net out to RGBA on disk.
+            image.CopyPixelDataTo(data);
             return new Tuple<byte[], int, int>(data, image.Width, image.Height);
         }
     }
